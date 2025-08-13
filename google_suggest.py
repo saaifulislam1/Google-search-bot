@@ -55,18 +55,18 @@ try:
     time.sleep(random.uniform(1, 2))
 
     # Wait for suggestions dropdown
-    WebDriverWait(driver, 5).until(
-        EC.presence_of_all_elements_located((By.CSS_SELECTOR, "ul[role='listbox'] li span"))
+    suggestion_box = WebDriverWait(driver, 5).until(
+        EC.presence_of_element_located((By.CSS_SELECTOR, "ul[role='listbox']"))
     )
 
-    # Take screenshot
+    # Save screenshot of **element only**
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    screenshot_file = os.path.join(SCREENSHOT_DIR, f"{keyword}_suggestions_{timestamp}.png")
-    driver.save_screenshot(screenshot_file)
-    print(f"📸 Screenshot saved: {screenshot_file}")
+    cropped_screenshot_path = os.path.join(SCREENSHOT_DIR, f"{keyword}_suggestions_{timestamp}.png")
+    suggestion_box.screenshot(cropped_screenshot_path)
+    print(f"📸 Suggestions screenshot saved: {cropped_screenshot_path}")
 
-    # Extract text from screenshot using OCR
-    img = Image.open(screenshot_file)
+    # OCR from element screenshot
+    img = Image.open(cropped_screenshot_path)
     text = pytesseract.image_to_string(img)
     lines = [line.strip() for line in text.split("\n") if line.strip()]
 
