@@ -8,7 +8,9 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-# version 1 ok
+from selenium.webdriver.common.keys import Keys
+
+# version 2 - with bottom suggestions
 
 SCREENSHOT_DIR = "screenshots"
 os.makedirs(SCREENSHOT_DIR, exist_ok=True)
@@ -49,36 +51,70 @@ try:
     driver.get("https://www.google.com/")
     time.sleep(random.uniform(1, 2))
 
+    # Enter keyword
     search_box = driver.find_element(By.NAME, "q")
     search_box.send_keys(keyword)
     time.sleep(random.uniform(1, 2))
 
-    # Wait until at least one suggestion <li> is visible
+    # Wait for autocomplete box
     suggestion_box = WebDriverWait(driver, 5).until(
         EC.presence_of_element_located((By.CSS_SELECTOR, "ul[role='listbox']"))
     )
 
-    # Take screenshot of suggestions for reference
+    # Screenshot autocomplete
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     screenshot_path = os.path.join(SCREENSHOT_DIR, f"{keyword}_suggestions_{timestamp}.png")
     suggestion_box.screenshot(screenshot_path)
     print(f"📸 Suggestions screenshot saved: {screenshot_path}")
 
-    # Extract text directly from suggestion items
+    # Extract autocomplete suggestions
     suggestion_elements = suggestion_box.find_elements(By.CSS_SELECTOR, "li span")
     clean_lines = [elem.text.strip() for elem in suggestion_elements if elem.text.strip()]
 
-    # Save to suggestions.json
+    # Save to JSON
     if keyword not in suggestions_data:
-        suggestions_data[keyword] = []
+        suggestions_data[keyword] = {"autocomplete": [], "related_searches": []}
     for line in clean_lines:
-        if line not in suggestions_data[keyword]:
-            suggestions_data[keyword].append(line)
+        if line not in suggestions_data[keyword]["autocomplete"]:
+            suggestions_data[keyword]["autocomplete"].append(line)
 
+    # Perform the search
+    search_box.send_keys(Keys.ENTER)
+
+    # Wait for results to load
+    WebDriverWait(driver, 10).until(
+        EC.presence_of_element_located((By.ID, "search"))
+    )
+
+    # Scroll to bottom to load related searches
+    driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+    time.sleep(2)
+
+    # Grab the bottom section with id=botstuff
+    try:
+        bottom_section = driver.find_element(By.ID, "bres")
+
+        # Screenshot bottom suggestions
+        bottom_screenshot_path = os.path.join(SCREENSHOT_DIR, f"{keyword}_bottom_{timestamp}.png")
+        bottom_section.screenshot(bottom_screenshot_path)
+        print(f"📸 Bottom-of-page screenshot saved: {bottom_screenshot_path}")
+
+        # Extract related searches
+        bottom_links = bottom_section.find_elements(By.CSS_SELECTOR, "a[href^='/search']")
+        bottom_suggestions = [link.text.strip() for link in bottom_links if link.text.strip()]
+
+        for line in bottom_suggestions:
+            if line not in suggestions_data[keyword]["related_searches"]:
+                suggestions_data[keyword]["related_searches"].append(line)
+
+    except Exception:
+        print("⚠ No bottom related searches found.")
+
+    # Save updated JSON
     with open(SUGGESTIONS_FILE, "w", encoding="utf-8") as f:
         json.dump(suggestions_data, f, ensure_ascii=False, indent=2)
 
-    print(f"✅ Clean suggestions for '{keyword}' saved to {SUGGESTIONS_FILE}")
+    print(f"✅ Suggestions for '{keyword}' saved to {SUGGESTIONS_FILE}")
 
 finally:
     driver.quit()
